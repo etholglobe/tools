@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Ethol Tools</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #06080c;
+    --surface: rgba(10, 13, 20, 0.85);
+    --glass: rgba(12, 15, 24, 0.72);
+    --border: rgba(255,255,255,0.06);
+    --border-bright: rgba(255,255,255,0.12);
+    --accent: #b8e636;
+    --accent-glow: rgba(184, 230, 54, 0.12);
+    --accent2: #36e6c8;
+    --accent3: #e6a236;
+    --text: #e4e7ed;
+    --text-dim: #8a92a4;
+    --text-mid: #b5bcc8;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Instrument Sans', -apple-system, sans-serif;
+    --mate1: #e6a236; --mate2: #e6366a; --mate3: #a236e6; --mate4: #3690e6; --mate5: #36e680;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { height: 100%; }
+  body {
+    font-family: var(--sans); background: var(--bg); color: var(--text);
+    min-height: 100%; display: flex; flex-direction: column; position: relative;
+  }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 50% 20%, rgba(184,230,54,0.025) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 35% at 80% 70%, rgba(54,230,200,0.018) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 15% 60%, rgba(100,120,200,0.012) 0%, transparent 50%);
+    pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: ''; position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.008) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.008) 1px, transparent 1px);
+    background-size: 80px 80px; pointer-events: none; z-index: 0;
+    mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black, transparent);
+    -webkit-mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black, transparent);
+  }
+
+  /* ── Header ── */
+  header {
+    position: relative; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(10,13,20,0.92) 0%, rgba(6,8,12,0.7) 100%);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    flex-shrink: 0; animation: fadeSlideDown 0.6s ease-out both;
+  }
+  @keyframes fadeSlideDown { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:translateY(0); } }
+  .wordmark { display: flex; flex-direction: column; gap: 2px; }
+  .wordmark-title { font-family: var(--mono); font-size: 15px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
+  .wordmark-sub { font-family: var(--mono); font-size: 9.5px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--text-dim); }
+  .header-meta { display: flex; gap: 16px; align-items: center; }
+  .header-meta span { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-dim); opacity: 0.7; }
+  .header-meta span::before { content: '◆'; margin-right: 6px; color: var(--accent); opacity: 0.4; font-size: 6px; vertical-align: middle; }
+
+  /* ── Tab Navigation ── */
+  .tab-nav {
+    position: relative; z-index: 10;
+    display: flex; justify-content: center; gap: 0;
+    border-bottom: 1px solid var(--border);
+    background: rgba(6,8,12,0.5);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    animation: fadeSlideDown 0.6s ease-out 0.1s both;
+  }
+  .tab-btn {
+    font-family: var(--mono); font-size: 10px; font-weight: 500;
+    letter-spacing: 2px; text-transform: uppercase;
+    color: var(--text-dim); background: none; border: none;
+    padding: 14px 28px; cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.3s; position: relative;
+  }
+  .tab-btn:hover { color: var(--text-mid); }
+  .tab-btn.active {
+    color: var(--accent); border-bottom-color: var(--accent);
+  }
+  .tab-btn .tab-icon {
+    margin-right: 6px; font-size: 12px; opacity: 0.7;
+  }
+
+  /* ── Main ── */
+  main {
+    position: relative; z-index: 5; flex: 1;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 32px 28px 20px; overflow-y: auto;
+  }
+
+  /* Tab panels */
+  .panel { display: none; width: 100%; max-width: 1200px; flex-direction: column; align-items: center; }
+  .panel.active { display: flex; animation: fadeIn 0.4s ease-out both; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+  @keyframes stageIn { from { opacity:0; transform:translateY(16px) scale(0.96); } to { opacity:1; transform:translateY(0) scale(1); } }
+
+  /* ── Shared form elements ── */
+  .section-label {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 3px;
+    text-transform: uppercase; color: var(--text-dim); margin-bottom: 4px;
+  }
+  .seed-row { display: flex; align-items: center; gap: 10px; width: 100%; }
+  .seed-tag {
+    font-family: var(--mono); font-size: 9px; font-weight: 600;
+    letter-spacing: 1.5px; text-transform: uppercase; min-width: 58px; text-align: right;
+  }
+  .seed-input {
+    flex: 1; padding: 10px 14px;
+    font-family: var(--mono); font-size: 12px; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border-bright);
+    border-radius: 8px; outline: none;
+    transition: border-color 0.3s, box-shadow 0.3s;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .seed-input::placeholder { color: var(--text-dim); opacity: 0.4; }
+  .seed-input:focus { border-color: rgba(184,230,54,0.3); box-shadow: 0 0 16px rgba(184,230,54,0.05); }
+  .seed-input.input-b:focus { border-color: rgba(54,230,200,0.3); box-shadow: 0 0 16px rgba(54,230,200,0.05); }
+
+  .action-btn {
+    padding: 13px 32px; font-family: var(--mono); font-size: 11px; font-weight: 600;
+    letter-spacing: 2px; text-transform: uppercase;
+    color: #06080c; background: var(--accent); border: none; border-radius: 10px;
+    cursor: pointer; transition: all 0.3s; white-space: nowrap;
+  }
+  .action-btn:hover { background: #c8f046; box-shadow: 0 0 24px rgba(184,230,54,0.25); transform: translateY(-1px); }
+  .action-btn:active { transform: translateY(0); }
+  .action-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+  .action-btn.teal { background: var(--accent2); }
+  .action-btn.teal:hover { background: #46f6d8; box-shadow: 0 0 24px rgba(54,230,200,0.25); }
+
+  .hint {
+    font-family: var(--mono); font-size: 9px; letter-spacing: 1.5px;
+    color: var(--text-dim); opacity: 0.45;
+  }
+  .divider { width: 100%; height: 1px; background: var(--border); margin: 4px 0; }
+
+  .cell-row { display: flex; align-items: center; gap: 10px; width: 100%; }
+  .cell-label {
+    font-family: var(--mono); font-size: 9px; font-weight: 600;
+    letter-spacing: 1.5px; text-transform: uppercase; color: var(--text-dim);
+    min-width: 58px; text-align: right;
+  }
+  .cell-input {
+    width: 160px; padding: 10px 14px;
+    font-family: var(--mono); font-size: 12px; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border-bright);
+    border-radius: 8px; outline: none; text-align: center; transition: border-color 0.3s;
+  }
+  .cell-input:focus { border-color: rgba(230,162,54,0.3); }
+  .cell-input::placeholder { color: var(--text-dim); opacity: 0.4; }
+
+  /* Progress bar */
+  .progress-bar { display: none; width: 100%; max-width: 500px; margin-bottom: 24px; }
+  .progress-bar.visible { display: block; }
+  .progress-track { height: 3px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 2px; transition: width 0.15s; }
+  .progress-text { font-family: var(--mono); font-size: 9px; color: var(--text-dim); letter-spacing: 1.5px; text-align: center; margin-top: 8px; text-transform: uppercase; }
+
+  /* ── Cards (shared) ── */
+  .card {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 16px 14px;
+    background: var(--glass); border: 1px solid var(--border); border-radius: 12px;
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .card:hover { border-color: rgba(255,255,255,0.08); }
+  .card-role { font-family: var(--mono); font-size: 8px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; }
+  .card-seed { font-family: var(--mono); font-size: 9px; color: var(--text-mid); letter-spacing: 0.3px; text-align: center; }
+  .card-cells { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--text); letter-spacing: 1px; }
+  .card-cells .unit { font-size: 9px; font-weight: 400; color: var(--text-dim); margin-left: 3px; }
+  .card-canvas-wrap {
+    width: 100%; aspect-ratio: 1; border-radius: 6px; overflow: hidden;
+    background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.03);
+  }
+  .card-canvas-wrap canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .card-grid { font-family: var(--mono); font-size: 8px; color: var(--text-dim); letter-spacing: 1px; opacity: 0.6; }
+  .card-new-seed { font-family: var(--mono); font-size: 8px; color: var(--text-dim); letter-spacing: 0.3px; text-align: center; opacity: 0.5; word-break: break-all; line-height: 1.4; }
+  .card-new-seed.copy-seed {
+    cursor: pointer; opacity: 0.6; transition: opacity 0.2s, color 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .card-new-seed.copy-seed:hover { opacity: 1; color: var(--text-mid); }
+  .copy-icon { font-size: 11px; opacity: 0.7; transition: opacity 0.2s; }
+  .card-new-seed.copy-seed:hover .copy-icon { opacity: 1; }
+
+  /* ══════════════════════════════════
+     TOOL 1: GROWTH
+     ══════════════════════════════════ */
+  .growth-form { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 28px; width: 100%; max-width: 640px; }
+  .growth-input-row { display: flex; align-items: center; gap: 12px; width: 100%; }
+  .growth-input-row .seed-input { flex: 1; }
+
+  .growth-strip { display: none; width: 100%; }
+  .growth-strip.visible { display: block; animation: fadeIn 0.5s ease-out both; }
+  .strip-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .strip-seed { font-family: var(--mono); font-size: 11px; color: var(--text-mid); letter-spacing: 0.5px; }
+  .strip-seed strong { color: var(--accent); font-weight: 600; }
+
+  .stages { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .stage {
+    flex: 1 1 calc(16.666% - 14px); min-width: 150px; max-width: 210px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    padding: 16px 10px; background: var(--glass); border: 1px solid var(--border);
+    border-radius: 12px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    transition: border-color 0.3s; animation: stageIn 0.5s ease-out both;
+  }
+  .stage:nth-child(1) { animation-delay: 0.05s; }
+  .stage:nth-child(2) { animation-delay: 0.15s; }
+  .stage:nth-child(3) { animation-delay: 0.25s; }
+  .stage:nth-child(4) { animation-delay: 0.35s; }
+  .stage:nth-child(5) { animation-delay: 0.45s; }
+  .stage:nth-child(6) { animation-delay: 0.55s; }
+  .stage:hover { border-color: rgba(184,230,54,0.12); }
+  .stage-label { font-family: var(--mono); font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--text-dim); }
+  .stage-cells { font-family: var(--mono); font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+  .stage-cells .unit { font-size: 10px; font-weight: 400; color: var(--text-dim); margin-left: 3px; }
+  .stage-canvas-wrap { width: 100%; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.03); }
+  .stage-canvas-wrap canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .stage-grid { font-family: var(--mono); font-size: 8px; color: var(--text-dim); letter-spacing: 1px; opacity: 0.6; }
+
+  .custom-input-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+  .custom-cell-input {
+    flex: 1; min-width: 0; padding: 8px 10px;
+    font-family: var(--mono); font-size: 12px; color: var(--text);
+    background: rgba(0,0,0,0.3); border: 1px solid var(--border-bright);
+    border-radius: 6px; outline: none; text-align: center; transition: border-color 0.3s;
+  }
+  .custom-cell-input:focus { border-color: rgba(184,230,54,0.3); }
+  .custom-cell-input::placeholder { color: var(--text-dim); opacity: 0.4; font-size: 10px; }
+  .custom-go-btn {
+    padding: 8px 12px; font-family: var(--mono); font-size: 9px; font-weight: 600;
+    letter-spacing: 1.5px; text-transform: uppercase; color: #06080c;
+    background: var(--accent2); border: none; border-radius: 6px;
+    cursor: pointer; transition: all 0.3s; white-space: nowrap;
+  }
+  .custom-go-btn:hover { background: #46f6d8; box-shadow: 0 0 16px rgba(54,230,200,0.25); }
+  .custom-go-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ══════════════════════════════════
+     TOOL 2: COMBINE
+     ══════════════════════════════════ */
+  .combine-form { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 28px; width: 100%; max-width: 640px; }
+  .combine-results { display: none; width: 100%; max-width: 900px; }
+  .combine-results.visible { display: block; animation: fadeIn 0.5s ease-out both; }
+
+  .trio-header { display: flex; align-items: center; justify-content: center; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .trio-header-label { font-family: var(--mono); font-size: 10px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--text-dim); }
+
+  .trio { display: flex; align-items: center; justify-content: center; gap: 0; margin-bottom: 24px; }
+  .trio-card {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 16px 18px; background: var(--glass); border: 1px solid var(--border);
+    border-radius: 12px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    min-width: 180px; max-width: 240px; flex: 1;
+    transition: border-color 0.3s;
+  }
+  .trio-card.parent-a { animation: stageIn 0.5s ease-out 0.1s both; }
+  .trio-card.parent-b { animation: stageIn 0.5s ease-out 0.25s both; }
+  .trio-card.offspring-card { animation: stageIn 0.5s ease-out 0.5s both; border-color: rgba(230,162,54,0.15); }
+  .parent-a .card-role { color: var(--accent); }
+  .parent-b .card-role { color: var(--accent2); }
+  .offspring-card .card-role { color: var(--accent3); }
+  .trio-connector { font-family: var(--mono); font-size: 22px; color: var(--text-dim); opacity: 0.3; padding: 0 14px; user-select: none; animation: fadeIn 0.5s ease-out 0.35s both; }
+
+  .new-seed-display { display: none; text-align: center; margin-bottom: 20px; animation: fadeIn 0.5s ease-out 0.4s both; }
+  .new-seed-display.visible { display: block; }
+  .new-seed-label { font-family: var(--mono); font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--accent3); margin-bottom: 6px; }
+  .new-seed-value {
+    font-family: var(--mono); font-size: 11px; color: var(--text-mid); letter-spacing: 0.3px;
+    word-break: break-all; line-height: 1.5; display: inline-flex; align-items: center; gap: 8px; justify-content: center;
+  }
+  .new-seed-value.copy-seed { cursor: pointer; transition: color 0.2s; }
+  .new-seed-value.copy-seed:hover { color: var(--text); }
+  .new-seed-value .copy-icon { font-size: 13px; opacity: 0.5; transition: opacity 0.2s; }
+  .new-seed-value.copy-seed:hover .copy-icon { opacity: 1; }
+
+  .combine-custom { display: none; padding-top: 20px; border-top: 1px solid var(--border); }
+  .combine-custom.visible { display: block; animation: fadeIn 0.5s ease-out both; }
+  .combine-custom-header { display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+  .combine-custom-header span { font-family: var(--mono); font-size: 10px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--text-dim); }
+  .combine-custom-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 16px; }
+  .combine-custom-result { display: flex; justify-content: center; }
+  .combine-custom-card {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 16px 20px; background: var(--glass); border: 1px solid rgba(230,162,54,0.12);
+    border-radius: 12px; min-width: 240px; max-width: 320px;
+  }
+  .combine-custom-card .card-canvas-wrap { max-width: 260px; }
+
+  /* ══════════════════════════════════
+     TOOL 3: MATE ANALYZER
+     ══════════════════════════════════ */
+  .analyzer-form { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 28px; width: 100%; max-width: 700px; }
+  .mates-label { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-dim); opacity: 0.6; align-self: flex-start; margin-left: 68px; }
+  .analyzer-results { display: none; width: 100%; }
+  .analyzer-results.visible { display: block; animation: fadeIn 0.5s ease-out both; }
+  .analyzer-results-header { display: flex; align-items: center; justify-content: center; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .analyzer-results-header span { font-family: var(--mono); font-size: 10px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--text-dim); }
+  .combos-grid { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+  .combos-grid > .card { flex: 0 0 200px; max-width: 220px; }
+
+  /* Offspring color variants */
+  .offspring-1.card { border-color: rgba(230,162,54,0.18); }  .offspring-1 .card-role { color: var(--mate1); }
+  .offspring-2.card { border-color: rgba(230,54,106,0.18); }  .offspring-2 .card-role { color: var(--mate2); }
+  .offspring-3.card { border-color: rgba(162,54,230,0.18); } .offspring-3 .card-role { color: var(--mate3); }
+  .offspring-4.card { border-color: rgba(54,144,230,0.18); } .offspring-4 .card-role { color: var(--mate4); }
+  .offspring-5.card { border-color: rgba(54,230,128,0.18); } .offspring-5 .card-role { color: var(--mate5); }
+
+  /* ── Footer ── */
+  footer {
+    position: relative; z-index: 10; text-align: center; padding: 14px;
+    border-top: 1px solid var(--border); animation: fadeSlideDown 0.6s ease-out 0.3s both;
+  }
+  footer span { font-family: var(--mono); font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--text-dim); opacity: 0.5; }
+
+  /* ── Responsive ── */
+  @media (max-width: 900px) {
+    .stages { gap: 10px; }
+    .stage { flex: 0 0 calc(50% - 6px); max-width: none; }
+    .trio { flex-direction: column; gap: 10px; }
+    .trio-connector { transform: rotate(90deg); padding: 4px 0; }
+    .combos-grid > .card { flex: 0 0 calc(50% - 8px); max-width: none; }
+  }
+  @media (max-width: 600px) {
+    .stage { flex: 1 1 100%; max-width: none; }
+    .seed-row, .cell-row { flex-direction: column; gap: 4px; }
+    .seed-tag, .cell-label { text-align: left; min-width: auto; }
+    .mates-label { margin-left: 0; }
+    .header-meta { display: none; }
+    main { padding: 20px 14px 16px; }
+    header { padding: 12px 14px; }
+    .tab-btn { padding: 12px 14px; font-size: 9px; letter-spacing: 1.5px; }
+    .growth-input-row { flex-direction: column; gap: 8px; }
+    .combos-grid > .card { flex: 1 1 100%; max-width: 320px; }
+    .trio-card { min-width: 160px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wordmark">
+    <div class="wordmark-title">Ethol Tools</div>
+    <div class="wordmark-sub">Keccak-256 Seed Toolkit</div>
+  </div>
+  <div class="header-meta">
+    <span>Keccak-256</span>
+    <span>Deterministic</span>
+    <span>Symmetric</span>
+  </div>
+</header>
+
+<nav class="tab-nav">
+  <button class="tab-btn active" data-tab="growth"><span class="tab-icon">◎</span>Grow</button>
+  <button class="tab-btn" data-tab="combine"><span class="tab-icon">⊕</span>Combine</button>
+  <button class="tab-btn" data-tab="analyzer"><span class="tab-icon">⬡</span>Mate</button>
+</nav>
+
+<main>
+
+  <!-- ════════════ PANEL 1: GROWTH ════════════ -->
+  <div class="panel active" id="panel-growth">
+    <div class="growth-form">
+      <div class="section-label">Enter Seed</div>
+      <div class="growth-input-row">
+        <input type="text" class="seed-input" id="g-seed" placeholder="Seed" spellcheck="false" autocomplete="off" />
+        <button class="action-btn" id="g-btn">Grow</button>
+      </div>
+      <div class="hint">Enter a seed to see its 24-cell embryo, then grow to any size</div>
+    </div>
+
+    <div class="growth-strip" id="g-strip">
+      <div class="strip-header">
+        <div class="strip-seed">Seed: <strong id="g-display-seed"></strong></div>
+      </div>
+      <div class="stages" id="g-stages"></div>
+    </div>
+  </div>
+
+  <!-- ════════════ PANEL 2: COMBINE ════════════ -->
+  <div class="panel" id="panel-combine">
+    <div class="combine-form">
+      <div class="section-label">Enter Two Parent Seeds</div>
+      <div class="seed-row">
+        <span class="seed-tag" style="color:var(--accent)">Parent A</span>
+        <input type="text" class="seed-input" id="c-seedA" placeholder="Seed" spellcheck="false" autocomplete="off" />
+      </div>
+      <div class="seed-row">
+        <span class="seed-tag" style="color:var(--accent2)">Parent B</span>
+        <input type="text" class="seed-input input-b" id="c-seedB" placeholder="Seed" spellcheck="false" autocomplete="off" />
+      </div>
+      <button class="action-btn teal" id="c-btn">Combine</button>
+      <div class="hint">Preview offspring in 24 cells form and chosen size</div>
+    </div>
+
+    <div class="combine-results" id="c-results">
+      <div class="trio-header"><span class="trio-header-label">24-Cell Embryo Comparison</span></div>
+      <div class="trio" id="c-trio"></div>
+      <div class="new-seed-display" id="c-new-seed-display">
+        <div class="new-seed-label">Offspring Seed</div>
+        <div class="new-seed-value copy-seed" id="c-new-seed-value" title="Click to copy"></div>
+      </div>
+      <div class="combine-custom" id="c-custom">
+        <div class="combine-custom-header"><span>Grow Offspring</span></div>
+        <div class="combine-custom-row">
+          <input type="text" class="cell-input" id="c-custom-cells" placeholder="Cell count" />
+          <button class="action-btn" id="c-custom-btn" style="padding:10px 20px; font-size:10px;">Grow</button>
+        </div>
+        <div class="combine-custom-result" id="c-custom-result"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════ PANEL 3: MATE ANALYZER ════════════ -->
+  <div class="panel" id="panel-analyzer">
+    <div class="analyzer-form">
+      <div class="section-label">Candidate</div>
+      <div class="seed-row">
+        <input type="text" class="seed-input" id="a-candidate" placeholder="Seed" spellcheck="false" autocomplete="off" />
+      </div>
+      <div class="divider"></div>
+      <div class="mates-label">Potential Mates</div>
+      <div class="seed-row"><span class="seed-tag" style="color:var(--mate1)">Mate 1</span><input type="text" class="seed-input" id="a-mate1" placeholder="Seed (required)" spellcheck="false" autocomplete="off" /></div>
+      <div class="seed-row"><span class="seed-tag" style="color:var(--mate2)">Mate 2</span><input type="text" class="seed-input" id="a-mate2" placeholder="Seed (optional)" spellcheck="false" autocomplete="off" /></div>
+      <div class="seed-row"><span class="seed-tag" style="color:var(--mate3)">Mate 3</span><input type="text" class="seed-input" id="a-mate3" placeholder="Seed (optional)" spellcheck="false" autocomplete="off" /></div>
+      <div class="seed-row"><span class="seed-tag" style="color:var(--mate4)">Mate 4</span><input type="text" class="seed-input" id="a-mate4" placeholder="Seed (optional)" spellcheck="false" autocomplete="off" /></div>
+      <div class="seed-row"><span class="seed-tag" style="color:var(--mate5)">Mate 5</span><input type="text" class="seed-input" id="a-mate5" placeholder="Seed (optional)" spellcheck="false" autocomplete="off" /></div>
+      <div class="divider"></div>
+      <div class="cell-row">
+        <span class="cell-label">Cells</span>
+        <input type="text" class="cell-input" id="a-cells" placeholder="Cell count" />
+      </div>
+      <button class="action-btn" id="a-btn">Analyze</button>
+      <div class="hint">Compare how your candidate looks when combined with each mate</div>
+    </div>
+
+    <div class="progress-bar" id="a-progress">
+      <div class="progress-track"><div class="progress-fill" id="a-progress-fill"></div></div>
+      <div class="progress-text" id="a-progress-text">Computing...</div>
+    </div>
+
+    <div class="analyzer-results" id="a-results">
+      <div class="analyzer-results-header"><span>Offspring Comparison</span></div>
+      <div class="combos-grid" id="a-grid"></div>
+    </div>
+  </div>
+
+</main>
+
+<footer><span>25 February 2025</span></footer>
+
+<script type="module">
+import { keccak256, solidityPacked, zeroPadValue } from "https://esm.sh/ethers@6.13.2";
+
+/* ═══════════════════════════════════════
+   SHARED CORE
+   ═══════════════════════════════════════ */
+
+function getSize(n) {
+  const expanded = Math.floor(n / 7) * 10;
+  let s = Math.floor(Math.sqrt(expanded));
+  s = Math.floor(s / 2) * 2;
+  if (s < 8) s = 8;
+  return s;
+}
+
+function compute(seed, n) {
+  if (n % 2 !== 0) n++;
+  const SIZE = getSize(n);
+  let x = Math.floor(SIZE / 2), y = Math.floor(SIZE / 2);
+  const heights = new Map();
+  function add(px, py) {
+    const k = `${px},${py}`;
+    heights.set(k, (heights.get(k) || 0) + 1);
+    const mx = SIZE - 1 - px;
+    heights.set(`${mx},${py}`, (heights.get(`${mx},${py}`) || 0) + 1);
+  }
+  add(x, y);
+  for (let i = 2; i <= n - 1; i += 2) {
+    let r;
+    r = BigInt(keccak256(solidityPacked(["uint256","uint256"], [seed, i]))) % 7n;
+    if (r >= 4n) x = (x + 1) % SIZE; else if (r >= 1n) x = x > 0 ? x - 1 : SIZE - 1;
+    r = BigInt(keccak256(solidityPacked(["uint256","uint256"], [seed, i+1]))) % 7n;
+    if (r >= 4n) y = (y + 1) % SIZE; else if (r >= 1n) y = y > 0 ? y - 1 : SIZE - 1;
+    add(x, y);
+  }
+  return { SIZE, heights };
+}
+
+// Async version that yields periodically and reports progress
+async function computeWithProgress(seed, n, onProgress) {
+  if (n % 2 !== 0) n++;
+  const SIZE = getSize(n);
+  let x = Math.floor(SIZE / 2), y = Math.floor(SIZE / 2);
+  const heights = new Map();
+  function add(px, py) {
+    const k = `${px},${py}`;
+    heights.set(k, (heights.get(k) || 0) + 1);
+    const mx = SIZE - 1 - px;
+    heights.set(`${mx},${py}`, (heights.get(`${mx},${py}`) || 0) + 1);
+  }
+  add(x, y);
+  const total = n - 2;
+  const chunkSize = Math.max(2, Math.min(10000, Math.floor(total / 50)));
+  let lastYield = performance.now();
+  for (let i = 2; i <= n - 1; i += 2) {
+    let r;
+    r = BigInt(keccak256(solidityPacked(["uint256","uint256"], [seed, i]))) % 7n;
+    if (r >= 4n) x = (x + 1) % SIZE; else if (r >= 1n) x = x > 0 ? x - 1 : SIZE - 1;
+    r = BigInt(keccak256(solidityPacked(["uint256","uint256"], [seed, i+1]))) % 7n;
+    if (r >= 4n) y = (y + 1) % SIZE; else if (r >= 1n) y = y > 0 ? y - 1 : SIZE - 1;
+    add(x, y);
+    if (performance.now() - lastYield > 100) {
+      const pct = Math.round(((i - 2) / total) * 100);
+      if (onProgress) onProgress(pct);
+      await wait(0);
+      lastYield = performance.now();
+    }
+  }
+  if (onProgress) onProgress(100);
+  return { SIZE, heights };
+}
+
+function combineSeedsRaw(a, b) {
+  return BigInt(keccak256(solidityPacked(["uint256","uint256"], [a, b])));
+}
+
+function normalizeSeed(input) {
+  input = input.trim();
+  if (!input) return null;
+  if (/^0x[0-9a-fA-F]+$/i.test(input)) {
+    try { return BigInt(zeroPadValue(input.length % 2 === 3 ? '0x0' + input.slice(2) : input, 32)); } catch {}
+  }
+  if (/^\d+$/.test(input)) return BigInt(input);
+  const hex = '0x' + Array.from(new TextEncoder().encode(input)).map(b => b.toString(16).padStart(2,'0')).join('');
+  return BigInt(keccak256(hex));
+}
+
+function renderEthol(canvas, SIZE, heights) {
+  canvas.width = SIZE; canvas.height = SIZE;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.createImageData(SIZE, SIZE);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const h = heights.get(`${x},${y}`) || 0;
+      const idx = (y * SIZE + x) * 4;
+      if (h === 0) { img.data[idx]=255; img.data[idx+1]=255; img.data[idx+2]=255; }
+      else { img.data[idx]=0; img.data[idx+1]=0; img.data[idx+2]=0; }
+      img.data[idx+3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function seedHex(s) { return '0x' + s.toString(16).padStart(64,'0'); }
+function seedShort(s) { const h = seedHex(s); return h.slice(0,10) + '…' + h.slice(-8); }
+function fmtNum(n) {
+  if (n >= 1e6) return (n/1e6).toFixed(n%1e6===0?0:1)+'M';
+  if (n >= 1e3) return (n/1e3).toFixed(n%1e3===0?0:1)+'K';
+  return n.toString();
+}
+
+function buildCard(role, colorClass, seed, cellCount, showSeedCopy) {
+  const t0 = performance.now();
+  const { SIZE, heights } = compute(seed, cellCount);
+  const dt = performance.now() - t0;
+  const div = document.createElement('div');
+  div.className = `card ${colorClass}`;
+  const fullSeed = seedHex(seed);
+  div.innerHTML = `
+    <div class="card-role">${role}</div>
+    <div class="card-seed" title="${fullSeed}">${seedShort(seed)}</div>
+    <div class="card-cells">${fmtNum(cellCount)}<span class="unit">cells</span></div>
+    <div class="card-canvas-wrap"><canvas></canvas></div>
+    <div class="card-grid">${SIZE}×${SIZE} · ${(dt/1000).toFixed(1)}s</div>
+    ${showSeedCopy ? `<div class="card-new-seed copy-seed" title="Click to copy" data-seed="${fullSeed}">${seedShort(seed)} <span class="copy-icon">⧉</span></div>` : ''}
+  `;
+  renderEthol(div.querySelector('canvas'), SIZE, heights);
+  if (showSeedCopy) {
+    div.querySelector('.copy-seed').addEventListener('click', async function() {
+      try { await navigator.clipboard.writeText(this.dataset.seed); const ic = this.querySelector('.copy-icon'); ic.textContent='✓'; setTimeout(()=>{ic.textContent='⧉';},1500); } catch {}
+    });
+  }
+  return div;
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* ═══════════════════════════════════════
+   TAB NAVIGATION
+   ═══════════════════════════════════════ */
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`panel-${btn.dataset.tab}`).classList.add('active');
+  });
+});
+
+/* ═══════════════════════════════════════
+   TOOL 1: GROWTH
+   ═══════════════════════════════════════ */
+
+let gComputing = false;
+
+async function startGrowth() {
+  if (gComputing) return;
+  const seed = normalizeSeed(document.getElementById('g-seed').value);
+  if (!seed) { document.getElementById('g-seed').focus(); return; }
+
+  gComputing = true;
+  document.getElementById('g-btn').disabled = true;
+  const strip = document.getElementById('g-strip');
+  const stagesEl = document.getElementById('g-stages');
+
+  document.getElementById('g-display-seed').textContent = seedShort(seed);
+  document.getElementById('g-display-seed').title = seedHex(seed);
+
+  strip.classList.remove('visible');
+  stagesEl.innerHTML = '';
+
+  // Embryo card (24 cells — instant)
+  const { SIZE, heights } = compute(seed, 24);
+  const embryo = document.createElement('div'); embryo.className = 'stage';
+  embryo.innerHTML = `<div class="stage-label">Embryo</div><div class="stage-cells">24<span class="unit">cells</span></div><div class="stage-canvas-wrap"><canvas id="gc-embryo"></canvas></div><div class="stage-grid">${SIZE}×${SIZE}</div>`;
+  stagesEl.appendChild(embryo);
+  strip.classList.add('visible');
+  renderEthol(document.getElementById('gc-embryo'), SIZE, heights);
+
+  // Custom card
+  const cd = document.createElement('div'); cd.className = 'stage';
+  cd.innerHTML = `<div class="stage-label">Custom</div><div class="custom-input-row"><input type="text" class="custom-cell-input" id="g-custom-input" placeholder="Cell count" /><button class="custom-go-btn" id="g-custom-btn">Go</button></div><div class="stage-canvas-wrap"><canvas id="g-custom-canvas"></canvas></div><div class="stage-grid" id="g-custom-grid">Enter count above</div>`;
+  stagesEl.appendChild(cd);
+
+  const gcBtn = document.getElementById('g-custom-btn');
+  const gcInp = document.getElementById('g-custom-input');
+  async function gcCompute() {
+    const v = parseInt(gcInp.value.replace(/[,\s]/g,''),10);
+    if (!v || v < 4) return;
+    gcBtn.disabled = true; gcBtn.textContent = '...';
+    const gridEl = document.getElementById('g-custom-grid');
+    gridEl.textContent = `Computing ${fmtNum(v)}… 0%`;
+    const t0 = performance.now();
+    const { SIZE: S2, heights: h2 } = await computeWithProgress(seed, v, pct => {
+      gridEl.textContent = `Computing ${fmtNum(v)}… ${pct}%`;
+    });
+    const dt = performance.now() - t0;
+    renderEthol(document.getElementById('g-custom-canvas'), S2, h2);
+    gridEl.textContent = `${S2}×${S2} · ${(dt/1000).toFixed(1)}s`;
+    gcBtn.disabled = false; gcBtn.textContent = 'Go';
+  }
+  gcBtn.addEventListener('click', gcCompute);
+  gcInp.addEventListener('keydown', e => { if (e.key === 'Enter') gcCompute(); });
+
+  gComputing = false;
+  document.getElementById('g-btn').disabled = false;
+}
+
+document.getElementById('g-btn').addEventListener('click', startGrowth);
+document.getElementById('g-seed').addEventListener('keydown', e => { if (e.key === 'Enter') startGrowth(); });
+
+/* ═══════════════════════════════════════
+   TOOL 2: COMBINE
+   ═══════════════════════════════════════ */
+
+let cComputing = false;
+let cOffspringSeed = null;
+
+async function startCombine() {
+  if (cComputing) return;
+  const seedA = normalizeSeed(document.getElementById('c-seedA').value);
+  const seedB = normalizeSeed(document.getElementById('c-seedB').value);
+  if (!seedA) { document.getElementById('c-seedA').focus(); return; }
+  if (!seedB) { document.getElementById('c-seedB').focus(); return; }
+
+  cComputing = true;
+  document.getElementById('c-btn').disabled = true;
+
+  const results = document.getElementById('c-results');
+  const trio = document.getElementById('c-trio');
+  const seedDisp = document.getElementById('c-new-seed-display');
+  const customSec = document.getElementById('c-custom');
+
+  results.classList.remove('visible');
+  trio.innerHTML = '';
+  seedDisp.classList.remove('visible');
+  customSec.classList.remove('visible');
+  await wait(30);
+
+  cOffspringSeed = combineSeedsRaw(seedA, seedB);
+
+  // Build trio
+  function buildTrioCard(role, cls, seed) {
+    const { SIZE, heights } = compute(seed, 24);
+    const d = document.createElement('div'); d.className = `trio-card ${cls}`;
+    d.innerHTML = `<div class="card-role">${role}</div><div class="card-seed" title="${seedHex(seed)}">${seedShort(seed)}</div><div class="card-cells">24<span class="unit">cells</span></div><div class="card-canvas-wrap"><canvas></canvas></div><div class="card-grid">${SIZE}×${SIZE}</div>`;
+    renderEthol(d.querySelector('canvas'), SIZE, heights);
+    return d;
+  }
+  trio.appendChild(buildTrioCard('Parent A','parent-a', seedA));
+  const plus = document.createElement('div'); plus.className='trio-connector'; plus.textContent='+'; trio.appendChild(plus);
+  trio.appendChild(buildTrioCard('Parent B','parent-b', seedB));
+  const arrow = document.createElement('div'); arrow.className='trio-connector'; arrow.textContent='→'; trio.appendChild(arrow);
+  trio.appendChild(buildTrioCard('Offspring','offspring-card', cOffspringSeed));
+
+  const seedEl = document.getElementById('c-new-seed-value');
+  const fullSeedHex = seedHex(cOffspringSeed);
+  seedEl.dataset.seed = fullSeedHex;
+  seedEl.innerHTML = `${fullSeedHex} <span class="copy-icon">⧉</span>`;
+  seedEl.onclick = async function() {
+    try { await navigator.clipboard.writeText(this.dataset.seed); const ic = this.querySelector('.copy-icon'); ic.textContent='✓'; setTimeout(()=>{ic.textContent='⧉';},1500); } catch {}
+  };
+  seedDisp.classList.add('visible');
+  results.classList.add('visible');
+  customSec.classList.add('visible');
+
+  cComputing = false;
+  document.getElementById('c-btn').disabled = false;
+}
+
+async function combineCustomGrow() {
+  if (!cOffspringSeed) return;
+  const v = parseInt(document.getElementById('c-custom-cells').value.replace(/[,\s]/g,''),10);
+  if (!v || v < 4) return;
+  const btn = document.getElementById('c-custom-btn');
+  const container = document.getElementById('c-custom-result');
+  btn.disabled = true;
+  container.innerHTML = '';
+  await wait(30);
+  const t0 = performance.now();
+  const { SIZE, heights } = compute(cOffspringSeed, v);
+  const dt = performance.now() - t0;
+  const card = document.createElement('div'); card.className = 'combine-custom-card';
+  card.style.animation = 'stageIn 0.4s ease-out both';
+  card.innerHTML = `<div class="card-role" style="color:var(--accent3)">Offspring</div><div class="card-seed" title="${seedHex(cOffspringSeed)}">${seedShort(cOffspringSeed)}</div><div class="card-cells">${fmtNum(v)}<span class="unit">cells</span></div><div class="card-canvas-wrap"><canvas></canvas></div><div class="card-grid">${SIZE}×${SIZE} · ${(dt/1000).toFixed(1)}s</div>`;
+  renderEthol(card.querySelector('canvas'), SIZE, heights);
+  container.appendChild(card);
+  btn.disabled = false;
+}
+
+document.getElementById('c-btn').addEventListener('click', startCombine);
+document.getElementById('c-seedA').addEventListener('keydown', e => { if (e.key==='Enter') document.getElementById('c-seedB').focus(); });
+document.getElementById('c-seedB').addEventListener('keydown', e => { if (e.key==='Enter') startCombine(); });
+document.getElementById('c-custom-btn').addEventListener('click', combineCustomGrow);
+document.getElementById('c-custom-cells').addEventListener('keydown', e => { if (e.key==='Enter') combineCustomGrow(); });
+
+/* ═══════════════════════════════════════
+   TOOL 3: MATE ANALYZER
+   ═══════════════════════════════════════ */
+
+const MATE_CLASSES = ['offspring-1','offspring-2','offspring-3','offspring-4','offspring-5'];
+let aComputing = false;
+
+async function startAnalysis() {
+  if (aComputing) return;
+  const candidateSeed = normalizeSeed(document.getElementById('a-candidate').value);
+  if (!candidateSeed) { document.getElementById('a-candidate').focus(); return; }
+
+  const mates = [];
+  for (let i = 1; i <= 5; i++) {
+    const v = document.getElementById(`a-mate${i}`).value.trim();
+    if (v) { const s = normalizeSeed(v); if (s) mates.push({ idx: i, seed: s }); }
+  }
+  if (!mates.length) { document.getElementById('a-mate1').focus(); return; }
+
+  const cellCount = parseInt(document.getElementById('a-cells').value.replace(/[,\s]/g,''),10);
+  if (!cellCount || cellCount < 4) { document.getElementById('a-cells').focus(); return; }
+
+  aComputing = true;
+  document.getElementById('a-btn').disabled = true;
+  const results = document.getElementById('a-results');
+  const grid = document.getElementById('a-grid');
+  const pFill = document.getElementById('a-progress-fill');
+  const pText = document.getElementById('a-progress-text');
+
+  results.classList.remove('visible');
+  grid.innerHTML = '';
+  document.getElementById('a-progress').classList.add('visible');
+  pFill.style.width = '0%'; pText.textContent = 'Computing...';
+  await wait(30);
+
+  results.classList.add('visible');
+
+  for (let m = 0; m < mates.length; m++) {
+    const { idx, seed: mateSeed } = mates[m];
+    const offSeed = combineSeedsRaw(candidateSeed, mateSeed);
+    pText.textContent = `Offspring ${m+1} of ${mates.length}… 0%`;
+    pFill.style.width = `${(m/mates.length)*100}%`;
+
+    const t0 = performance.now();
+    const { SIZE, heights } = await computeWithProgress(offSeed, cellCount, pct => {
+      pText.textContent = `Offspring ${m+1} of ${mates.length}… ${pct}%`;
+      pFill.style.width = `${((m + pct/100) / mates.length) * 100}%`;
+    });
+    const dt = performance.now() - t0;
+
+    const fullSeed = seedHex(offSeed);
+    const div = document.createElement('div');
+    div.className = `card ${MATE_CLASSES[idx-1]}`;
+    div.innerHTML = `
+      <div class="card-role">Candidate + Mate ${idx}</div>
+      <div class="card-seed" title="${fullSeed}">${seedShort(offSeed)}</div>
+      <div class="card-cells">${fmtNum(cellCount)}<span class="unit">cells</span></div>
+      <div class="card-canvas-wrap"><canvas></canvas></div>
+      <div class="card-grid">${SIZE}×${SIZE} · ${(dt/1000).toFixed(1)}s</div>
+      <div class="card-new-seed copy-seed" title="Click to copy" data-seed="${fullSeed}">${seedShort(offSeed)} <span class="copy-icon">⧉</span></div>
+    `;
+    renderEthol(div.querySelector('canvas'), SIZE, heights);
+    div.querySelector('.copy-seed').addEventListener('click', async function() {
+      try { await navigator.clipboard.writeText(this.dataset.seed); const ic = this.querySelector('.copy-icon'); ic.textContent='✓'; setTimeout(()=>{ic.textContent='⧉';},1500); } catch {}
+    });
+    div.style.animation = `stageIn 0.5s ease-out ${0.1+m*0.12}s both`;
+    grid.appendChild(div);
+    pFill.style.width = `${((m+1)/mates.length)*100}%`;
+  }
+
+  pFill.style.width = '100%'; pText.textContent = 'Complete';
+  setTimeout(() => { document.getElementById('a-progress').classList.remove('visible'); }, 1000);
+  aComputing = false;
+  document.getElementById('a-btn').disabled = false;
+}
+
+document.getElementById('a-btn').addEventListener('click', startAnalysis);
+document.getElementById('a-cells').addEventListener('keydown', e => { if (e.key==='Enter') startAnalysis(); });
+document.getElementById('a-candidate').addEventListener('keydown', e => { if (e.key==='Enter') document.getElementById('a-mate1').focus(); });
+for (let i = 1; i <= 5; i++) {
+  document.getElementById(`a-mate${i}`).addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      const next = document.getElementById(`a-mate${i+1}`);
+      if (next && !next.value.trim()) next.focus();
+      else document.getElementById('a-cells').focus();
+    }
+  });
+}
+</script>
+</body>
+</html>
